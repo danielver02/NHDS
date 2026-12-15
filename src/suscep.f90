@@ -240,54 +240,64 @@ end function
 !************************************************************************
 
 
+
 ! ----------------------------------------------------------------------
       FUNCTION BESSI(N,X)
-! This function calculates I_n(x)*exp(-x) instead of I_n(x)
-
+! This function calculates I_n(x)*exp(-|x|) instead of I_n(x)
 !
-!     This subroutine calculates the first kind modified Bessel function
-!     of integer order N, for any REAL X. We use here the classical
-!     recursion formula, when X > N. For X < N, the Miller's algorithm
-!     is used to avoid overflows.
-!     REFERENCE:
-!     C.W.CLENSHAW, CHEBYSHEV SERIES FOR MATHEMATICAL FUNCTIONS,
-!     MATHEMATICAL TABLES, VOL.5, 1962.
+! Modified Bessel function of the first kind, integer order N (any sign),
+! any REAL X. Miller's downward recurrence is used for all N >= 2.
+! The starting index M is based on max(|N|, |X|) so the starting error
+! has time to decay, also for large X.
 !
+      IMPLICIT NONE
       DOUBLE PRECISION  X,BESSI,BESSI0,BESSI1,TOX,BIM,BI,BIP
+      INTEGER N,NA,NN,M,J
       INTEGER,PARAMETER :: IACC = 40
       INTEGER,PARAMETER :: IBIGNO = maxexponent(x)/2
 
-      IF (N.EQ.0) THEN
+! I_(-n)(x) = I_n(x) for integer n, so work with |N|
+      NA = ABS(N)
+
+      IF (NA.EQ.0) THEN
       BESSI = BESSI0(X)
       RETURN
       ENDIF
-      IF (N.EQ.1) THEN
+      IF (NA.EQ.1) THEN
       BESSI = BESSI1(X)
       RETURN
       ENDIF
-      IF(X.EQ.0.D0) THEN
-      BESSI=0.D0
+      IF (X.EQ.0.D0) THEN
+      BESSI = 0.D0
       RETURN
       ENDIF
+
       TOX = 2.D0/X
       BIP = 0.D0
       BI  = 1.D0
       BESSI = 0.D0
-      M = 2*((N+INT(SQRT(FLOAT(IACC*N)))))
+
+! Miller starting index
+      NN = MAX(NA, INT(ABS(X)) + 1)
+      M  = 2*(NN + INT(SQRT(DBLE(IACC*NN))))
+
       DO 12 J = M,1,-1
-      BIM = BIP+DFLOAT(J)*TOX*BI
+      BIM = BIP + DBLE(J)*TOX*BI
       BIP = BI
       BI  = BIM
       IF (EXPONENT(BI).GT.IBIGNO) THEN
-      BI  = scale(BI,-IBIGNO)
-      BIP = scale(BIP,-IBIGNO)
-      BESSI = scale(BESSI,-IBIGNO)
+      BI    = SCALE(BI,-IBIGNO)
+      BIP   = SCALE(BIP,-IBIGNO)
+      BESSI = SCALE(BESSI,-IBIGNO)
       ENDIF
-      IF (J.EQ.N) BESSI = BIP
+      IF (J.EQ.NA) BESSI = BIP
    12 CONTINUE
+
       BESSI = BESSI*BESSI0(X)/BI
       RETURN
       END
+! ----------------------------------------------------------------------
+
 ! ----------------------------------------------------------------------
 ! Auxiliary Bessel functions for N=0, N=1
 ! This function calculates I_0(x)*exp(-x) instead of I_0(x)
@@ -331,6 +341,7 @@ end function
       BX=1.D0/SQRT(AX)
       AX=Q1+Y*(Q2+Y*(Q3+Y*(Q4+Y*(Q5+Y*(Q6+Y*(Q7+Y*(Q8+Y*Q9)))))))
       BESSI1=AX*BX
+      IF (X.LT.0.D0) BESSI1=-BESSI1
       ENDIF
       RETURN
       END
